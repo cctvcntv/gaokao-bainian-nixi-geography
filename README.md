@@ -51,7 +51,6 @@
 - **百日作战**：地球筑基营 → 区域突破营 → 综合冲刺营，每营有指标、Boss 任务、徽章与解锁条件。
 - **卷型适配**：注册或设置时选择省份/卷型；新课标卷、北京卷、天津卷、上海卷分别对应不同组卷桶、六维权重、考点激活与专属题组（`/api/settings` 校验省份与卷型一致）。
 - **本地多用户**：账号数据（记忆、记录、计划、设置）彼此隔离；密码 scrypt 哈希；会话 HttpOnly Cookie（`geo_token`）；支持修改密码、重置数据、导出/导入备份（含 `app: gaokao-100-geography` 标识）。
-- **AI 安全**：DeepSeek API Key 由独立授权服务校验与下发，不落盘、不回显；未授权返回 `403 LICENSE_REQUIRED`。
 - **响应式**：桌面端侧边栏 + 移动端底部导航自适应。
 
 ---
@@ -101,7 +100,6 @@ npm run build
 AI 功能需要 DeepSeek API Key（OpenAI 兼容接口）。系统通过授权服务校验 Key，授权成功后：
 
 - 模型：`deepseek-chat`，默认地址 `https://api.deepseek.com`（可用 `DEEPSEEK_BASE_URL` 覆盖）；
-- 未授权时：`/api/ai/*` 返回 `403 LICENSE_REQUIRED`，前端弹出授权提示；其余学习功能完全可用；
 - 在「AI 助学」页可测试连接，确认 Key 有效。
 
 ---
