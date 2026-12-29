@@ -1,0 +1,32 @@
+{
+  "name": "gaokao-100-geography",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "百日逆袭 · 高考地理：图景背记、地理图谱、地理阅读与传句、行万里路、题型攻略、综合题工坊、地理快答、AI 助学与学情自适应计划",
+  "scripts": {
+    "dev": "concurrently -k \"node --no-warnings server/index.js\" \"vite\"",
+    "build": "vite build",
+    "start": "node --no-warnings server/index.js",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node --no-warnings scripts/smoke.mjs",
+    "test": "node --no-warnings scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "lucide-react": "^0.469.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.1",
+    "recharts": "^2.15.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules
+dist
+data/app.db
+data/app.db-shm
+data/app.db-wal
+data/*.log
+.screenshots
+.trae-html-share-packages
+desktop.ini
+
+data/smoke-test*.db
+data/smoke-test*.db-*
