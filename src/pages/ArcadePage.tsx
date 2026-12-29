@@ -92,6 +92,7 @@ export default function ArcadePage() {
       setScore((s) => s + 10 + bonus);
       setCorrect((c) => c + 1);
       setCombo((c) => { const n = c + 1; setMaxCombo((m) => Math.max(m, n)); return n; });
+      window.dispatchEvent(new CustomEvent('pet:cheer'));
     } else {
       setCombo(0);
     }

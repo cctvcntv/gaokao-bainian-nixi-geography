@@ -234,7 +234,7 @@ export default function SettingsPage() {
               <button className="btn btn-ghost btn-sm" onClick={async () => { await logout(); nav('/login', { replace: true }); }}><LogOut size={14} /> 退出登录</button>
             </div>
             <div className="st-row">
-              <div><div className="st-row-title"><Info size={14} style={{ verticalAlign: -2 }} /> 关于本系统</div><div className="st-row-sub">百日逆袭 · 高考地理 v1.0 · 本地单机运行 · 端口 8794 · 数据目录 data/app.db；内容为教学原创与公版文献整理，小论文范文为原创高分范文（非考场原文）。</div></div>
+              <div><div className="st-row-title"><Info size={14} style={{ verticalAlign: -2 }} /> 关于本系统</div><div className="st-row-sub">百日逆袭 · 高考地理 v1.1 · 本地单机运行 · 端口 8794 · 数据目录 data/app.db；内容为教学原创与公版文献整理，小论文范文为原创高分范文（非考场原文）。</div></div>
             </div>
           </div>
         </div>

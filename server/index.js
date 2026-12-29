@@ -58,9 +58,11 @@ function requireLicense(req, res, next) {
 }
 app.use('/api/ai', requireLicense);
 
+const APP_VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '0.0.0'; } catch { return '0.0.0'; } })();
+
 /* ---------------- 基础与鉴权 ---------------- */
 app.get('/api/health', (req, res) => res.json({
-  ok: true, time: new Date().toISOString(),
+  ok: true, version: APP_VERSION, time: new Date().toISOString(),
   recite: RECITE.length, readings: READINGS.length, playbooks: PLAYBOOKS.length, essayPrompts: ESSAY_PROMPTS.length, essaySamples: ESSAY_SAMPLES.length,
   sets: PRACTICE_SETS.length, questions: QUESTIONS.length, syllabusPoints: (SYLLABUS.points || []).length,
   atlasFeatures: (ATLAS.features || []).length, atlasClimates: (ATLAS.climates || []).length, atlasLandforms: (ATLAS.landforms || []).length,
@@ -264,6 +266,75 @@ app.post('/api/essays/samples/:id/attempt', wrap(async (req, res) => { res.json(
 app.get('/api/arcade/pool', wrap(async (req, res) => { res.json(getArcadePool(req.uid, String(req.query.mode || 'mixed'))); }));
 app.post('/api/arcade/record', wrap(async (req, res) => { res.json(recordArcade(req.uid, req.body || {})); }));
 
+/* ---------------- 番茄时钟 & 陪学宠物（按用户隔离） ---------------- */
+const PET_STAGES = [
+  { minXp: 0, id: 'sprout', name: '萌芽小澜', emoji: '🌱', desc: '刚破土的小芽，专注一次就长高一点' },
+  { minXp: 100, id: 'brook', name: '溪流精灵', emoji: '💧', desc: '叮咚作响的小溪，已经会陪你一起读图了' },
+  { minXp: 260, id: 'explorer', name: '山川行者', emoji: '🧭', desc: '戴上探险帽、揣着罗盘，陪你翻过每一道综合题' },
+  { minXp: 500, id: 'master', name: '地理学神', emoji: '🎓', desc: '披风加身的地理小学者，目标是星辰大海！' },
+];
+const PET_LINES = {
+  study: ['今天也一起把山河装进脑海吧，我会在旁边陪着你～', '番茄钟一响，我就给你鼓掌！', '别怕综合题，我们先读图，再找题眼。', '你专注的时候，我也在悄悄长大哦。'],
+  happy: ['刚才的专注好棒！我的能量又满啦～', '嘿嘿，又长大了一点点，下一站——世界屋脊！', '休息一下眼睛，看看窗外的天空与云吧～', '今天的你，比昨天更稳了。'],
+};
+const PET_TOPICS = new Set((ATLAS.features || []).map((f) => f.stage));
+function petView(userId) {
+  db.prepare("INSERT OR IGNORE INTO pet(user_id,name,xp,total_sessions,total_minutes) VALUES(?,?,0,0,0)").run(userId, '小澜');
+  const row = db.prepare('SELECT * FROM pet WHERE user_id=?').get(userId);
+  const xp = row?.xp || 0;
+  const today = todayStr();
+  const dayStart = new Date(`${today}T00:00:00`).toISOString();
+  const dayEnd = new Date(new Date(`${today}T00:00:00`).getTime() + 86400000).toISOString();
+  const todayAgg = db.prepare("SELECT COUNT(*) c, COALESCE(SUM(minutes),0) m FROM focus_sessions WHERE user_id=? AND mode='focus' AND created_at >= ? AND created_at < ?").get(userId, dayStart, dayEnd);
+  const topicAgg = db.prepare("SELECT topic, COALESCE(SUM(minutes),0) m FROM focus_sessions WHERE user_id=? AND mode='focus' AND topic IS NOT NULL AND created_at >= ? AND created_at < ? GROUP BY topic").all(userId, dayStart, dayEnd);
+  let idx = 0;
+  for (let i = 0; i < PET_STAGES.length; i += 1) if (xp >= PET_STAGES[i].minXp) idx = i;
+  const stage = PET_STAGES[idx];
+  const next = PET_STAGES[idx + 1] || null;
+  const level = Math.floor(xp / 60) + 1;
+  const mood = todayAgg.c > 0 ? 'happy' : 'study';
+  const line = PET_LINES[mood][Math.floor(Math.random() * PET_LINES[mood].length)];
+  return {
+    name: row?.name || '小澜', xp, level, stage: { ...stage, index: idx }, nextStage: next, xpToNext: next ? next.minXp - xp : 0,
+    progress: next ? Math.min(1, Math.max(0, (xp - stage.minXp) / (next.minXp - stage.minXp))) : 1,
+    totalSessions: row?.total_sessions || 0, totalMinutes: row?.total_minutes || 0, todaySessions: todayAgg.c, todayMinutes: todayAgg.m,
+    mood, line, stages: PET_STAGES.map((s) => ({ id: s.id, name: s.name, emoji: s.emoji, minXp: s.minXp, desc: s.desc })),
+    todayTopics: topicAgg.map((r) => ({ topic: r.topic, minutes: r.m })),
+  };
+}
+app.get('/api/pet', wrap(async (req, res) => res.json(petView(req.uid))));
+app.put('/api/pet', wrap(async (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 10);
+  if (!name) return res.status(400).json({ error: '名字不能为空' });
+  petView(req.uid);
+  db.prepare('UPDATE pet SET name=?, updated_at=? WHERE user_id=?').run(name, new Date().toISOString(), req.uid);
+  res.json(petView(req.uid));
+}));
+app.post('/api/pet/focus', wrap(async (req, res) => {
+  const minutes = Math.min(180, Math.max(1, Math.round(Number(req.body?.minutes) || 25)));
+  const mode = ['focus', 'short', 'long'].includes(req.body?.mode) ? req.body.mode : 'focus';
+  const now = new Date().toISOString();
+  const rawTopic = String(req.body?.topic || '').trim();
+  const topic = rawTopic && PET_TOPICS.has(rawTopic) ? rawTopic : null;
+  petView(req.uid);
+  db.prepare('INSERT INTO focus_sessions(user_id,minutes,mode,created_at,topic) VALUES(?,?,?,?,?)').run(req.uid, minutes, mode, now, topic);
+  const before = petView(req.uid);
+  let gained = 0;
+  if (mode === 'focus') {
+    gained = minutes;
+    db.prepare('UPDATE pet SET xp=xp+?, total_sessions=total_sessions+1, total_minutes=total_minutes+?, last_focus_date=?, updated_at=? WHERE user_id=?').run(gained, minutes, todayStr(), now, req.uid);
+    logActivity(req.uid, { kind: 'focus', ref: topic || 'focus', durationMs: minutes * 60000 });
+  }
+  const after = petView(req.uid);
+  const levelUp = after.level > before.level;
+  const stageUp = after.stage.index > before.stage.index;
+  const baseMsg = stageUp ? `进化啦！${after.name}变成了「${after.stage.name}」` : levelUp ? `升级啦！${after.name}现在是 Lv.${after.level}` : mode === 'focus' ? `专注 ${minutes} 分钟完成，${after.name} +${gained} 成长值` : '休息也是学习的一部分';
+  res.json({
+    pet: after, gained, levelUp, stageUp, topic: topic || '',
+    message: mode === 'focus' && topic ? `专注 ${minutes} 分钟已记入「${topic}」 · ${baseMsg}` : baseMsg,
+  });
+}));
+
 /* ---------------- 系统注册码授权（全局，单机生效） ---------------- */
 app.get('/api/license', wrap(async (req, res) => {
   res.json({ license: publicLicenseStatus(getLicenseStatus()), contact: LICENSE_CONTACT, message: LICENSE_REQUIRED_MESSAGE });
@@ -364,6 +435,6 @@ app.use((req, res) => res.status(404).json({ error: '接口不存在' }));
 const PORT = Number(process.env.PORT) || 8794;
 const HOST = process.env.HOST || '127.0.0.1';
 app.listen(PORT, HOST, () => {
-  console.log(`[geography] 百日逆袭 · 高考地理 已启动: http://${HOST}:${PORT}`);
+  console.log(`[geography] 百日逆袭 · 高考地理 v${APP_VERSION} 已启动: http://${HOST}:${PORT}`);
   console.log(`[geography] 背记 ${RECITE.length} 条 / 地理阅读 ${READINGS.length} 篇 / 题型攻略 ${PLAYBOOKS.length} 个 / 综合题示范 ${ESSAY_SAMPLES.length} 篇 / 题组 ${PRACTICE_SETS.length} 个 / 题目 ${QUESTIONS.length} 道 / 地理图谱主题 ${ATLAS.features.length} 个 / 行万里路 ${TRAVEL.routes.length} 条 / 传句 ${QUOTES.length} 条 / 快答 ${ARCADE.length} 题`);
 });

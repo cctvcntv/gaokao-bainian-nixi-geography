@@ -211,6 +211,8 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS essay_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, sample_id TEXT NOT NULL, words INTEGER DEFAULT 0, content TEXT, created_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS plan_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, date TEXT NOT NULL, kind TEXT, title TEXT, subtitle TEXT DEFAULT '', minutes INTEGER DEFAULT 10, target_count INTEGER DEFAULT 1, href TEXT DEFAULT '/', priority INTEGER DEFAULT 2, done INTEGER DEFAULT 0, source TEXT DEFAULT 'adaptive', created_at TEXT, completed_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS arcade_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, mode TEXT, score INTEGER DEFAULT 0, correct INTEGER DEFAULT 0, total INTEGER DEFAULT 0, duration_ms INTEGER DEFAULT 0, created_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS pet (user_id INTEGER PRIMARY KEY, name TEXT DEFAULT '小澜', xp INTEGER DEFAULT 0, total_sessions INTEGER DEFAULT 0, total_minutes INTEGER DEFAULT 0, last_focus_date TEXT, updated_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS focus_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, minutes INTEGER, mode TEXT DEFAULT 'focus', created_at TEXT, topic TEXT)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`,
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)`,
 ];
@@ -242,7 +244,7 @@ export function initDefaultUser() {
 }
 
 export function resetUserData(uid) {
-  for (const t of ['item_memory', 'daily', 'activity', 'reading_attempts', 'practice_attempts', 'essay_attempts', 'plan_tasks', 'arcade_sessions']) {
+  for (const t of ['item_memory', 'daily', 'activity', 'reading_attempts', 'practice_attempts', 'essay_attempts', 'plan_tasks', 'arcade_sessions', 'pet', 'focus_sessions']) {
     db.prepare(`DELETE FROM ${t} WHERE user_id=?`).run(uid);
   }
 }

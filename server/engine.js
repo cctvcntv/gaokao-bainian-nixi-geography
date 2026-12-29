@@ -962,5 +962,7 @@ export function exportUserData(uid) {
     essayAttempts: db.prepare('SELECT * FROM essay_attempts WHERE user_id=? ORDER BY id').all(uid),
     planTasks: db.prepare('SELECT * FROM plan_tasks WHERE user_id=? ORDER BY date, priority').all(uid),
     arcadeSessions: db.prepare('SELECT * FROM arcade_sessions WHERE user_id=? ORDER BY id').all(uid),
+    pet: db.prepare('SELECT * FROM pet WHERE user_id=?').get(uid) || null,
+    focusSessions: db.prepare('SELECT * FROM focus_sessions WHERE user_id=? ORDER BY id').all(uid),
   };
 }

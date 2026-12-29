@@ -33,6 +33,7 @@ export default function ReadingPage() {
     try {
       const res = await apiPost(`/api/readings/${r.id}/submit`, { answers: quiz.map((_: any, i: number) => answers[i]), durationMs: Date.now() - startRef.current });
       setResult(res); refreshShell();
+      if (res.total > 0 && res.score === res.total) window.dispatchEvent(new CustomEvent('pet:cheer'));
       window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
     } catch (e: any) { toast(e.message || '提交失败'); }
     setBusy(false);

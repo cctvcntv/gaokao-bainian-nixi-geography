@@ -50,7 +50,7 @@ async function req(method, p, body) {
 try {
   const health = await waitHealth();
   console.log('健康检查:', JSON.stringify(health));
-  check('health ok', health.ok === true);
+  check('health ok 且版本 1.1.0', health.ok === true && health.version === '1.1.0', `got ${health.version}`);
   check('背记条数 = 120', health.recite === 120, `got ${health.recite}`);
   check('地理阅读 = 9', health.readings === 9, `got ${health.readings}`);
   check('题型攻略 = 16', health.playbooks === 16, `got ${health.playbooks}`);
@@ -198,8 +198,27 @@ try {
   const rec = await req('POST', '/api/arcade/record', { mode: 'mixed', score: 86, correct: 8, total: 10, durationMs: 45000 });
   check('快答记录与 XP', rec.data?.ok === true && rec.data?.xpEarned > 0);
 
+  // 番茄时钟与陪学宠物（小澜）
+  const pet0 = await req('GET', '/api/pet');
+  check('宠物初始状态：小澜 / 萌芽小澜', pet0.data?.name === '小澜' && pet0.data?.stage?.index === 0 && pet0.data?.xp === 0 && pet0.data?.stages?.length === 4, JSON.stringify(pet0.data?.stage));
+  check('宠物初始台词与情绪', typeof pet0.data?.line === 'string' && pet0.data.line.length > 4 && pet0.data?.mood === 'study');
+  const rename = await req('PUT', '/api/pet', { name: '小澜宝' });
+  check('宠物可改名', rename.status === 200 && rename.data?.name === '小澜宝');
+  const badName = await req('PUT', '/api/pet', { name: '   ' });
+  check('宠物改名空值 400', badName.status === 400);
+  const focus1 = await req('POST', '/api/pet/focus', { minutes: 25, mode: 'focus', topic: '大气环境' });
+  check('专注 25 分钟：成长值 +25 且记入关联主题', focus1.data?.gained === 25 && focus1.data?.pet?.xp === 25 && focus1.data?.pet?.todayMinutes === 25 && focus1.data?.pet?.todaySessions === 1 && focus1.data?.pet?.todayTopics?.[0]?.topic === '大气环境' && String(focus1.data?.message).includes('大气环境'), JSON.stringify(focus1.data?.message));
+  const rest1 = await req('POST', '/api/pet/focus', { minutes: 5, mode: 'short' });
+  check('小憩不加成长值', rest1.data?.gained === 0 && rest1.data?.pet?.xp === 25);
+  const focus2 = await req('POST', '/api/pet/focus', { minutes: 999, mode: 'focus', topic: '不存在的主题' });
+  check('专注时长上限 180 分钟并进化到溪流精灵', focus2.data?.gained === 180 && focus2.data?.pet?.xp === 205 && focus2.data?.pet?.stage?.index === 1 && focus2.data?.stageUp === true && focus2.data?.topic === '', JSON.stringify({ g: focus2.data?.gained, x: focus2.data?.pet?.xp, s: focus2.data?.pet?.stage?.index, t: focus2.data?.topic }));
+  check('无效主题不记入今日主题', (focus2.data?.pet?.todayTopics || []).length === 1);
+  const petUpd = await req('GET', '/api/pet');
+  check('宠物累计：专注 2 次 / 205 分钟', petUpd.data?.totalSessions === 2 && petUpd.data?.totalMinutes === 205 && petUpd.data?.level >= 4);
+
   const exp = await req('GET', '/api/export');
   check('导出含地理应用标识', exp.data?.app === 'gaokao-100-geography' && Array.isArray(exp.data?.itemMemory));
+  check('导出包含宠物与专注记录', exp.data?.pet?.xp === 205 && exp.data?.focusSessions?.length === 3);
 
   const ai = await req('POST', '/api/ai/chat', { messages: [{ role: 'user', content: '你好' }] });
   check('未授权 AI 返回 403 LICENSE_REQUIRED', ai.status === 403 && ai.data?.code === 'LICENSE_REQUIRED', JSON.stringify(ai.data));
@@ -210,6 +229,8 @@ try {
   check('注册北京卷账号', reg.status === 200 && reg.data?.user?.region === 'bj');
   const bjToday = await req('GET', '/api/today');
   check('北京账号数据隔离（无学习记录）', bjToday.data?.summary?.tracked === 0);
+  const bjPet = await req('GET', '/api/pet');
+  check('北京账号宠物数据隔离', bjPet.data?.xp === 0 && bjPet.data?.name === '小澜' && bjPet.data?.todaySessions === 0);
   const bjDaily = await req('GET', '/api/practice/sets/set-daily');
   check('北京每日一练含北京专属题', (bjDaily.data?.questions || []).some((q) => (q.id || '').startsWith('q-bj-')));
   const bjSyl = await req('GET', '/api/syllabus');

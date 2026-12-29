@@ -8,6 +8,7 @@ import {
 import { apiGet } from './api';
 import { ToastProvider } from './components/ui';
 import LicenseRequiredModal from './components/LicenseRequiredModal';
+import PetDock from './components/PetDock';
 import TodayPage from './pages/TodayPage';
 import RecitePage from './pages/RecitePage';
 import ReciteDetailPage from './pages/ReciteDetailPage';
@@ -156,6 +157,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </NavLink>
         ))}
       </nav>
+      <PetDock />
     </div>
   );
 }

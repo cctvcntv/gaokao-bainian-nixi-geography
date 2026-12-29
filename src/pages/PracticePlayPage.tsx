@@ -57,6 +57,7 @@ export default function PracticePlayPage() {
     try {
       const res = await apiPost(`/api/practice/sets/${set.id}/submit`, { answers, questionIds: questions.map((q: any) => q.id), durationMs: Date.now() - startRef.current });
       setResult(res); refreshShell();
+      if (res.total > 0 && res.score / res.total >= 0.8) window.dispatchEvent(new CustomEvent('pet:cheer'));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e: any) { toast(e.message || '提交失败'); }
     setBusy(false);
